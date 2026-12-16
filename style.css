@@ -46,3 +46,7 @@ button { color: inherit; cursor: pointer; }
 .action-row button { min-width:76px; padding:4px 8px; background:#c0c0c0; border:1px solid; border-color:#fff #404040 #404040 #fff; }
 .action-row button:active { border-color:#404040 #fff #fff #404040; }
 @media(max-width:620px) { body{padding:5px}.work-area{min-height:0}.canvas-scroll{min-height:300px;padding:5px}.tool-column{width:76px;flex-basis:76px}.palette{grid-template-columns:repeat(8,19px)}.colour-section{align-items:flex-start} }
+
+.tool-button img { display:block; width:24px; height:24px; object-fit:contain; image-rendering:pixelated; }
+.tool-button { overflow:hidden; }
+.canvas-frame { transform-origin:top left; }
