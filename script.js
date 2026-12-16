@@ -21,6 +21,19 @@ canvas.addEventListener('mouseleave', () => {
 canvas.addEventListener('mousemove', (event) => {
   if (!isDrawing) return;
 
+  context.beginPath();
+  context.lineWidth = 4;
+  context.lineCap = 'round';
+  context.strokeStyle = 'black';
+
+  context.moveTo(lastX, lastY);
+  context.lineTo(event.offsetX, event.offsetY);
+  context.stroke();
+
+  lastX = event.offsetX;
+  lastY = event.offsetY;
+});
+
   context.fillStyle = 'black';
  context.beginPath();
 context.arc(event.offsetX, event.offsetY, 2, 0, Math.PI * 2);
