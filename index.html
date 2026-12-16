@@ -3,108 +3,66 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>My Paint</title>
+  <title>untitled - Paint</title>
   <link rel="stylesheet" href="style.css">
+  <script src="script.js" defer></script>
 </head>
 <body>
-  <main class="win-bg win-border">
-    <header class="win-bg header">
-      <section class="header__top">
-        <div class="header__title">
-          <img width="17" height="" src="paint-icon.png" alt="">
-          <span>untitled - Paint</span>
-        </div>
-        <div>
-          <button class="win-bg win-border header__icon"></button>
-          <button class="win-bg win-border header__icon"></button>
-          <button class="win-bg win-border header__icon"></button>
-        </div>
-      </section>
-      <section class="header__tabs">
-        <button class="header__tab">File</button>
-        <button class="header__tab">Edit</button>
-        <button class="header__tab">View</button>
-        <button class="header__tab">Image</button>
-        <button class="header__tab">Colors</button>
-        <button class="header__tab">Help</button>
-      </section>
+  <main class="paint-window">
+    <header class="title-bar">
+      <div class="title-bar__name"><span class="paint-mark" aria-hidden="true">▰</span> untitled - Paint</div>
+      <div class="title-bar__buttons" aria-hidden="true"><span>_</span><span>□</span><span>×</span></div>
     </header>
-    <section class="content">
-      <div class="content__middle">
-        <aside class="win-bg tools">
-          <section class="tools__box">
-            <button class="win-bg win-border tools__tool"></button>
-            <button class="win-bg win-border tools__tool"></button>
-            <button class="win-bg win-border tools__tool"></button>
-            <button class="win-bg win-border tools__tool"></button>
-            <button class="win-bg win-border tools__tool"></button>
-            <button class="win-bg win-border tools__tool"></button>
-            <button class="win-bg win-border tools__tool tools__tool--pencil"></button>
-            <button class="win-bg win-border tools__tool"></button>
-            <button class="win-bg win-border tools__tool"></button>
-            <button class="win-bg win-border tools__tool"></button>
-            <button class="win-bg win-border tools__tool"></button>
-            <button class="win-bg win-border tools__tool"></button>
-            <button class="win-bg win-border tools__tool"></button>
-            <button class="win-bg win-border tools__tool"></button>
-            <button class="win-bg win-border tools__tool"></button>
-            <button class="win-bg win-border tools__tool"></button>
-          </section>
-        </aside>
-        <canvas width="501" height="456"></canvas>
+
+    <nav class="menu-bar" aria-label="Paint menu">
+      <span>File</span><span>Edit</span><span>View</span><span>Image</span><span>Colors</span><span>Help</span>
+    </nav>
+
+    <section class="workspace">
+      <aside class="tools" aria-label="Drawing tools">
+        <button class="tool-button is-active" type="button" data-tool="pencil" aria-pressed="true" title="Pencil">✎ <span>Pencil</span></button>
+        <button class="tool-button" type="button" data-tool="eraser" aria-pressed="false" title="Eraser">▱ <span>Eraser</span></button>
+
+        <label class="size-control" for="brush-size">Brush size <output id="size-value" for="brush-size">4</output></label>
+        <input id="brush-size" type="range" min="1" max="40" value="4">
+        <button class="action-button" id="clear-canvas" type="button">Clear canvas</button>
+        <button class="action-button" id="save-image" type="button">Save PNG</button>
+      </aside>
+
+      <div class="canvas-area">
+        <div class="canvas-frame">
+          <canvas id="paint-canvas" width="1000" height="700" aria-label="Drawing canvas"></canvas>
+        </div>
       </div>
-      <footer class="win-bg footer">
-        <section class="footer__inner">
-          <div class="palette">
-            <div class="palette__selected win-border-inset">
-              <button data-color="black" class="win-border palette__color"></button>
-              <button data-color="white" class="win-border palette__color"></button>
-            </div>
-            <div class="palette__colors">
-              <button data-color="black" class="win-border-inset palette__color"></button>
-              <button data-color="#7f7f7f" class="win-border-inset palette__color"></button>
-              <button data-color="#840211" class="win-border-inset palette__color"></button>
-              <button data-color="#807f22" class="win-border-inset palette__color"></button>
-              <button data-color="#007f1e" class="win-border-inset palette__color"></button>
-              <button data-color="#007f7e" class="win-border-inset palette__color"></button>
-              <button data-color="#00007c" class="win-border-inset palette__color"></button>
-              <button data-color="#83007d" class="win-border-inset palette__color"></button>
-              <button class="win-border-inset palette__color"></button>
-              <button class="win-border-inset palette__color"></button>
-              <button class="win-border-inset palette__color"></button>
-              <button class="win-border-inset palette__color"></button>
-              <button class="win-border-inset palette__color"></button>
-              <button class="win-border-inset palette__color"></button>
-              <button class="win-border-inset palette__color"></button>
-              <button class="win-border-inset palette__color"></button>
-              <button class="win-border-inset palette__color"></button>
-              <button class="win-border-inset palette__color"></button>
-              <button class="win-border-inset palette__color"></button>
-              <button class="win-border-inset palette__color"></button>
-              <button class="win-border-inset palette__color"></button>
-              <button class="win-border-inset palette__color"></button>
-              <button class="win-border-inset palette__color"></button>
-              <button class="win-border-inset palette__color"></button>
-              <button class="win-border-inset palette__color"></button>
-              <button class="win-border-inset palette__color"></button>
-              <button class="win-border-inset palette__color"></button>
-              <button class="win-border-inset palette__color"></button>
-            </div>
-          </div>
-        </section>
-        <hr>
-        <section class="footer__bottom">
-          <div class="win-border-inset">
-            For Help, click Help on the Help Menu.
-          </div>
-          <div class="win-border-inset"></div>
-          <div class="win-border-inset"></div>
-        </section>
-      </footer>
     </section>
+
+    <footer class="footer">
+      <div class="palette-heading">
+        <span>Colours</span>
+        <span>Selected: <span id="current-color-name">Black</span></span>
+      </div>
+      <div class="palette" role="group" aria-label="Choose drawing colour">
+        <button class="palette-color" type="button" data-color="#000000" style="--swatch:#000000" aria-label="Black" aria-pressed="true"></button>
+        <button class="palette-color" type="button" data-color="#7f7f7f" style="--swatch:#7f7f7f" aria-label="Gray"></button>
+        <button class="palette-color" type="button" data-color="#ffffff" style="--swatch:#ffffff" aria-label="White"></button>
+        <button class="palette-color" type="button" data-color="#840211" style="--swatch:#840211" aria-label="Dark red"></button>
+        <button class="palette-color" type="button" data-color="#ff0000" style="--swatch:#ff0000" aria-label="Red"></button>
+        <button class="palette-color" type="button" data-color="#ff7f00" style="--swatch:#ff7f00" aria-label="Orange"></button>
+        <button class="palette-color" type="button" data-color="#ffff00" style="--swatch:#ffff00" aria-label="Yellow"></button>
+        <button class="palette-color" type="button" data-color="#807f22" style="--swatch:#807f22" aria-label="Olive"></button>
+        <button class="palette-color" type="button" data-color="#00ff00" style="--swatch:#00ff00" aria-label="Lime"></button>
+        <button class="palette-color" type="button" data-color="#007f1e" style="--swatch:#007f1e" aria-label="Green"></button>
+        <button class="palette-color" type="button" data-color="#00ffff" style="--swatch:#00ffff" aria-label="Cyan"></button>
+        <button class="palette-color" type="button" data-color="#007f7e" style="--swatch:#007f7e" aria-label="Teal"></button>
+        <button class="palette-color" type="button" data-color="#0000ff" style="--swatch:#0000ff" aria-label="Blue"></button>
+        <button class="palette-color" type="button" data-color="#00007c" style="--swatch:#00007c" aria-label="Navy"></button>
+        <button class="palette-color" type="button" data-color="#8b00ff" style="--swatch:#8b00ff" aria-label="Purple"></button>
+        <button class="palette-color" type="button" data-color="#83007d" style="--swatch:#83007d" aria-label="Magenta"></button>
+        <button class="palette-color" type="button" data-color="#ffb6c1" style="--swatch:#ffb6c1" aria-label="Pink"></button>
+        <button class="palette-color" type="button" data-color="#8b4513" style="--swatch:#8b4513" aria-label="Brown"></button>
+      </div>
+      <p class="status" id="status" role="status" aria-live="polite">Ready. Choose a colour and draw on the canvas.</p>
+    </footer>
   </main>
-  <img class="reference" src="http://www.nerdparadise.com/images/mspaint/overlay03.png" alt="">
-</section>
-  <script src="script.js" defer></script>
 </body>
 </html>
