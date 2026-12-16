@@ -1,119 +1,276 @@
 const canvas = document.querySelector('#paint-canvas');
-const context = canvas.getContext('2d');
+const ctx = canvas.getContext('2d', { willReadFrequently: true });
 const toolButtons = document.querySelectorAll('[data-tool]');
 const colourButtons = document.querySelectorAll('[data-color]');
 const brushSizeInput = document.querySelector('#brush-size');
 const sizeValue = document.querySelector('#size-value');
 const clearButton = document.querySelector('#clear-canvas');
 const saveButton = document.querySelector('#save-image');
+const undoButton = document.querySelector('#undo-button');
+const redoButton = document.querySelector('#redo-button');
 const status = document.querySelector('#status');
 const foregroundColour = document.querySelector('#foreground-colour');
 
 let activeTool = 'pencil';
 let currentColour = '#000000';
 let brushSize = Number(brushSizeInput.value);
-let isDrawing = false;
+let drawing = false;
+let startPoint = null;
 let lastPoint = null;
+let beforeAction = null;
+let zoomed = false;
+let undoStack = [];
+let redoStack = [];
+let selection = null;
+let freeSelectionPoints = [];
 
-const workingTools = ['pencil', 'eraser'];
+const shapeTools = ['line','curve','rectangle','polygon','ellipse','rounded-rectangle'];
+const toolsWithDrawing = ['pencil','eraser','brush','airbrush',...shapeTools];
 
-function setStatus(message) { status.textContent = message; }
-
-function getCanvasPoint(event) {
-  const rect = canvas.getBoundingClientRect();
-  return {
-    x: (event.clientX - rect.left) * (canvas.width / rect.width),
-    y: (event.clientY - rect.top) * (canvas.height / rect.height)
-  };
+function say(message) { status.textContent = message; }
+function pointFromEvent(event) {
+  const r = canvas.getBoundingClientRect();
+  return { x:(event.clientX-r.left)*(canvas.width/r.width), y:(event.clientY-r.top)*(canvas.height/r.height) };
 }
-
-function drawDot(point) {
-  context.beginPath();
-  context.fillStyle = activeTool === 'eraser' ? '#ffffff' : currentColour;
-  context.arc(point.x, point.y, Math.max((activeTool === 'eraser' ? brushSize * 3 : brushSize) / 2, 0.5), 0, Math.PI * 2);
-  context.fill();
+function saveHistory() {
+  undoStack.push(ctx.getImageData(0,0,canvas.width,canvas.height));
+  if (undoStack.length > 30) undoStack.shift();
+  redoStack = [];
 }
-
-function drawLine(from, to) {
-  context.beginPath();
-  context.lineWidth = activeTool === 'eraser' ? brushSize * 3 : brushSize;
-  context.lineCap = 'round';
-  context.lineJoin = 'round';
-  context.strokeStyle = activeTool === 'eraser' ? '#ffffff' : currentColour;
-  context.moveTo(from.x, from.y);
-  context.lineTo(to.x, to.y);
-  context.stroke();
+function updateHistoryButtons() {
+  if (undoButton) undoButton.disabled = undoStack.length === 0;
+  if (redoButton) redoButton.disabled = redoStack.length === 0;
 }
-
-function startDrawing(event) {
-  if (event.button !== 0 || !workingTools.includes(activeTool)) return;
-  event.preventDefault();
-  isDrawing = true;
-  canvas.setPointerCapture(event.pointerId);
-  lastPoint = getCanvasPoint(event);
-  drawDot(lastPoint);
+function undo() {
+  if (!undoStack.length) return;
+  redoStack.push(ctx.getImageData(0,0,canvas.width,canvas.height));
+  ctx.putImageData(undoStack.pop(),0,0);
+  selection = null; updateHistoryButtons(); say('Undo.');
 }
-
-function continueDrawing(event) {
-  if (!isDrawing || !lastPoint) return;
-  const nextPoint = getCanvasPoint(event);
-  drawLine(lastPoint, nextPoint);
-  lastPoint = nextPoint;
+function redo() {
+  if (!redoStack.length) return;
+  undoStack.push(ctx.getImageData(0,0,canvas.width,canvas.height));
+  ctx.putImageData(redoStack.pop(),0,0);
+  selection = null; updateHistoryButtons(); say('Redo.');
 }
-
-function stopDrawing() { isDrawing = false; lastPoint = null; }
-
-function chooseTool(tool) {
-  activeTool = tool;
-  toolButtons.forEach((button) => {
-    const selected = button.dataset.tool === tool;
-    button.classList.toggle('selected', selected);
-    button.setAttribute('aria-pressed', String(selected));
-  });
-  canvas.style.cursor = tool === 'eraser' ? 'cell' : 'crosshair';
-  if (workingTools.includes(tool)) {
-    setStatus(tool === 'eraser' ? 'Eraser selected. Drag on the canvas to erase.' : 'Pencil selected. Drag on the canvas to draw.');
-  } else {
-    setStatus('"' + tool.replace('-', ' ') + '" is shown in the classic toolbar. This tool is not working yet.');
+function colourToRgba(hex) {
+  const n = parseInt(hex.slice(1),16);
+  return [(n>>16)&255,(n>>8)&255,n&255,255];
+}
+function drawDot(p) {
+  ctx.fillStyle = activeTool === 'eraser' ? '#fff' : currentColour;
+  const radius = (activeTool === 'eraser' ? brushSize*3 : activeTool === 'brush' ? brushSize*2 : brushSize)/2;
+  ctx.beginPath(); ctx.arc(p.x,p.y,Math.max(0.5,radius),0,Math.PI*2); ctx.fill();
+}
+function drawStroke(a,b) {
+  ctx.beginPath();
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.lineWidth = activeTool === 'eraser' ? brushSize*3 : activeTool === 'brush' ? brushSize*2 : brushSize;
+  ctx.strokeStyle = activeTool === 'eraser' ? '#fff' : currentColour;
+  ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke();
+}
+function spray(p) {
+  const radius = Math.max(8,brushSize*2);
+  const dots = Math.max(8,brushSize*3);
+  ctx.fillStyle = currentColour;
+  for (let i=0;i<dots;i++) {
+    const angle = Math.random()*Math.PI*2;
+    const distance = Math.random()*radius;
+    ctx.fillRect(p.x+Math.cos(angle)*distance,p.y+Math.sin(angle)*distance,1.5,1.5);
   }
 }
-
-function chooseColour(button) {
-  currentColour = button.dataset.color;
-  colourButtons.forEach((colourButton) => colourButton.setAttribute('aria-pressed', String(colourButton === button)));
-  foregroundColour.style.background = currentColour;
-  if (activeTool === 'eraser') chooseTool('pencil');
-  setStatus(button.getAttribute('aria-label') + ' selected.');
+function drawShape(tool,a,b) {
+  const left=Math.min(a.x,b.x), top=Math.min(a.y,b.y), w=Math.abs(b.x-a.x), h=Math.abs(b.y-a.y);
+  ctx.strokeStyle=currentColour; ctx.fillStyle=currentColour;
+  ctx.lineWidth=brushSize; ctx.lineJoin='round'; ctx.lineCap='round';
+  ctx.beginPath();
+  if (tool==='line') { ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); }
+  if (tool==='curve') {
+    const dx=b.x-a.x, dy=b.y-a.y;
+    ctx.moveTo(a.x,a.y);
+    ctx.quadraticCurveTo((a.x+b.x)/2-dy*.28,(a.y+b.y)/2+dx*.28,b.x,b.y);
+  }
+  if (tool==='rectangle') ctx.rect(left,top,w,h);
+  if (tool==='ellipse') ctx.ellipse(left+w/2,top+h/2,w/2,h/2,0,0,Math.PI*2);
+  if (tool==='rounded-rectangle') {
+    const r=Math.min(14,w/4,h/4);
+    ctx.moveTo(left+r,top); ctx.lineTo(left+w-r,top); ctx.quadraticCurveTo(left+w,top,left+w,top+r);
+    ctx.lineTo(left+w,top+h-r); ctx.quadraticCurveTo(left+w,top+h,left+w-r,top+h);
+    ctx.lineTo(left+r,top+h); ctx.quadraticCurveTo(left,top+h,left,top+h-r);
+    ctx.lineTo(left,top+r); ctx.quadraticCurveTo(left,top,left+r,top);
+  }
+  if (tool==='polygon') {
+    const midX=(a.x+b.x)/2;
+    ctx.moveTo(midX,top); ctx.lineTo(left+w,top+h*.38); ctx.lineTo(left+w*.82,top+h);
+    ctx.lineTo(left+w*.18,top+h); ctx.lineTo(left,top+h*.38); ctx.closePath();
+  }
+  ctx.stroke();
 }
-
-function clearCanvas() {
-  context.save();
-  context.fillStyle = '#ffffff';
-  context.fillRect(0, 0, canvas.width, canvas.height);
-  context.restore();
-  setStatus('Image cleared.');
+function fillAt(p) {
+  const x=Math.floor(p.x), y=Math.floor(p.y);
+  if (x<0||y<0||x>=canvas.width||y>=canvas.height) return;
+  const image=ctx.getImageData(0,0,canvas.width,canvas.height);
+  const data=image.data, width=canvas.width, height=canvas.height;
+  const start=(y*width+x)*4, target=[data[start],data[start+1],data[start+2],data[start+3]];
+  const replacement=colourToRgba(currentColour);
+  if (target.every((v,i)=>v===replacement[i])) return;
+  const stack=[[x,y]], seen=new Uint8Array(width*height);
+  while(stack.length) {
+    const [px,py]=stack.pop();
+    if(px<0||py<0||px>=width||py>=height) continue;
+    const pos=py*width+px, idx=pos*4;
+    if(seen[pos]) continue; seen[pos]=1;
+    if(Math.abs(data[idx]-target[0])>12||Math.abs(data[idx+1]-target[1])>12||Math.abs(data[idx+2]-target[2])>12||data[idx+3]!==target[3]) continue;
+    data[idx]=replacement[0]; data[idx+1]=replacement[1]; data[idx+2]=replacement[2]; data[idx+3]=255;
+    stack.push([px+1,py],[px-1,py],[px,py+1],[px,py-1]);
+  }
+  ctx.putImageData(image,0,0);
 }
-
+function pickAt(p) {
+  const pixel=ctx.getImageData(Math.floor(p.x),Math.floor(p.y),1,1).data;
+  currentColour='#'+[pixel[0],pixel[1],pixel[2]].map(v=>v.toString(16).padStart(2,'0')).join('');
+  foregroundColour.style.background=currentColour;
+  colourButtons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.color.toLowerCase()===currentColour)));
+  say('Colour picked: '+currentColour+'.');
+}
+function beginSelection(p) {
+  selection={x:p.x,y:p.y,w:0,h:0};
+  freeSelectionPoints=[p];
+}
+function drawSelectionPreview() {
+  if(!selection) return;
+  ctx.putImageData(beforeAction,0,0);
+  ctx.save(); ctx.setLineDash([4,3]); ctx.strokeStyle='#000'; ctx.lineWidth=1;
+  ctx.strokeRect(selection.x,selection.y,selection.w,selection.h); ctx.restore();
+}
+function chooseTool(tool) {
+  activeTool=tool;
+  toolButtons.forEach(b=>{
+    const chosen=b.dataset.tool===tool;
+    b.classList.toggle('selected',chosen);
+    b.setAttribute('aria-pressed',String(chosen));
+  });
+  canvas.style.cursor=tool==='eraser'?'cell':tool==='magnifier'?'zoom-in':tool==='text'?'text':'crosshair';
+  const descriptions={
+    'free-select':'Free-form select: drag around the part of the picture you want to select.',
+    'select':'Select: drag to draw a rectangular selection.',
+    'eraser':'Eraser: drag over the picture to erase.',
+    'fill':'Fill with colour: click an enclosed area to fill it.',
+    'picker':'Colour picker: click the picture to pick a colour.',
+    'magnifier':'Magnifier: click to zoom in or out.',
+    'pencil':'Pencil: drag to draw a thin freehand line.',
+    'brush':'Brush: drag to paint with a thicker brush.',
+    'airbrush':'Airbrush: spray colour by dragging.',
+    'text':'Text: click the picture and type your text.',
+    'line':'Line: drag to draw a straight line.',
+    'curve':'Curve: drag to draw a curved line.',
+    'rectangle':'Rectangle: drag to draw a rectangle.',
+    'polygon':'Polygon: drag to draw a five-sided polygon.',
+    'ellipse':'Ellipse: drag to draw an oval.',
+    'rounded-rectangle':'Rounded rectangle: drag to draw a rounded rectangle.'
+  };
+  say(descriptions[tool]||tool+' selected.');
+}
+function finishText(p) {
+  const text=window.prompt('Enter the text to place on the picture:');
+  if(text===null||text==='') return;
+  saveHistory(); ctx.fillStyle=currentColour; ctx.font=Math.max(12,brushSize*5)+'px Arial';
+  ctx.textBaseline='top'; ctx.fillText(text,p.x,p.y); say('Text added.');
+}
+function start(event) {
+  if(event.button!==0) return;
+  event.preventDefault();
+  const p=pointFromEvent(event);
+  if(activeTool==='magnifier') {
+    zoomed=!zoomed;
+    canvas.style.width=zoomed?'200%':'100%';
+    canvas.style.maxWidth=zoomed?'none':'100%';
+    canvas.parentElement.style.width=zoomed?'200%':'100%';
+    canvas.style.cursor=zoomed?'zoom-out':'zoom-in';
+    say(zoomed?'Zoomed in to 200%. Click again to return to 100%.':'Zoom returned to 100%.');
+    return;
+  }
+  if(activeTool==='picker') { pickAt(p); return; }
+  if(activeTool==='fill') { saveHistory(); fillAt(p); updateHistoryButtons(); say('Area filled.'); return; }
+  if(activeTool==='text') { finishText(p); return; }
+  if(activeTool==='select'||activeTool==='free-select') {
+    saveHistory(); beforeAction=ctx.getImageData(0,0,canvas.width,canvas.height);
+    beginSelection(p); drawing=true; canvas.setPointerCapture(event.pointerId); return;
+  }
+  if(!toolsWithDrawing.includes(activeTool)) return;
+  saveHistory(); beforeAction=ctx.getImageData(0,0,canvas.width,canvas.height);
+  drawing=true; startPoint=p; lastPoint=p; canvas.setPointerCapture(event.pointerId);
+  if(['pencil','eraser','brush'].includes(activeTool)) drawDot(p);
+  if(activeTool==='airbrush') spray(p);
+}
+function move(event) {
+  if(!drawing) return;
+  const p=pointFromEvent(event);
+  if(activeTool==='select'||activeTool==='free-select') {
+    selection.w=p.x-selection.x; selection.h=p.y-selection.y;
+    if(activeTool==='free-select') freeSelectionPoints.push(p);
+    drawSelectionPreview(); return;
+  }
+  if(['pencil','eraser','brush'].includes(activeTool)) drawStroke(lastPoint,p);
+  else if(activeTool==='airbrush') spray(p);
+  else if(shapeTools.includes(activeTool)) {
+    ctx.putImageData(beforeAction,0,0);
+    drawShape(activeTool,startPoint,p);
+  }
+  lastPoint=p;
+}
+function end(event) {
+  if(!drawing) return;
+  if(activeTool==='select'||activeTool==='free-select') {
+    const p=pointFromEvent(event);
+    selection.w=p.x-selection.x; selection.h=p.y-selection.y;
+    ctx.putImageData(beforeAction,0,0);
+    ctx.save(); ctx.setLineDash([4,3]); ctx.strokeStyle='#000'; ctx.strokeRect(selection.x,selection.y,selection.w,selection.h); ctx.restore();
+    say('Selection marked. Press Delete to clear the selected area.');
+  } else if(shapeTools.includes(activeTool)) {
+    ctx.putImageData(beforeAction,0,0);
+    drawShape(activeTool,startPoint,pointFromEvent(event));
+  }
+  drawing=false; startPoint=null; lastPoint=null; beforeAction=null;
+  updateHistoryButtons();
+}
+function clearImage() {
+  saveHistory(); ctx.fillStyle='#fff'; ctx.fillRect(0,0,canvas.width,canvas.height);
+  selection=null; updateHistoryButtons(); say('Image cleared.');
+}
 function saveImage() {
-  const link = document.createElement('a');
-  link.download = 'my-painting.png';
-  link.href = canvas.toDataURL('image/png');
-  link.click();
-  setStatus('Your PNG is ready to save.');
+  const link=document.createElement('a'); link.download='my-painting.png';
+  link.href=canvas.toDataURL('image/png'); link.click(); say('PNG image saved.');
+}
+function chooseColour(button) {
+  currentColour=button.dataset.color; foregroundColour.style.background=currentColour;
+  colourButtons.forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
+  say(button.getAttribute('aria-label')+' selected.');
 }
 
-toolButtons.forEach((button) => button.addEventListener('click', () => chooseTool(button.dataset.tool)));
-colourButtons.forEach((button) => button.addEventListener('click', () => chooseColour(button)));
-brushSizeInput.addEventListener('input', () => {
-  brushSize = Number(brushSizeInput.value);
-  sizeValue.value = String(brushSize);
-  sizeValue.textContent = String(brushSize);
+toolButtons.forEach(b=>b.addEventListener('click',()=>chooseTool(b.dataset.tool)));
+colourButtons.forEach(b=>b.addEventListener('click',()=>chooseColour(b)));
+brushSizeInput.addEventListener('input',()=>{
+  brushSize=Number(brushSizeInput.value); sizeValue.value=String(brushSize); sizeValue.textContent=String(brushSize);
 });
-clearButton.addEventListener('click', clearCanvas);
-saveButton.addEventListener('click', saveImage);
-canvas.addEventListener('pointerdown', startDrawing);
-canvas.addEventListener('pointermove', continueDrawing);
-canvas.addEventListener('pointerup', stopDrawing);
-canvas.addEventListener('pointercancel', stopDrawing);
-canvas.addEventListener('lostpointercapture', stopDrawing);
-clearCanvas();
+clearButton.addEventListener('click',clearImage);
+saveButton.addEventListener('click',saveImage);
+undoButton?.addEventListener('click',undo);
+redoButton?.addEventListener('click',redo);
+canvas.addEventListener('pointerdown',start);
+canvas.addEventListener('pointermove',move);
+canvas.addEventListener('pointerup',end);
+canvas.addEventListener('pointercancel',end);
+window.addEventListener('keydown',event=>{
+  if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='z'){event.preventDefault();undo();}
+  else if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='y'){event.preventDefault();redo();}
+  else if(event.key==='Delete'&&selection){
+    saveHistory();
+    const x=Math.min(selection.x,selection.x+selection.w), y=Math.min(selection.y,selection.y+selection.h);
+    ctx.fillStyle='#fff'; ctx.fillRect(x,y,Math.abs(selection.w),Math.abs(selection.h));
+    selection=null; updateHistoryButtons(); say('Selected area erased.');
+  }
+});
+ctx.fillStyle='#fff'; ctx.fillRect(0,0,canvas.width,canvas.height);
+updateHistoryButtons();
+chooseTool('pencil');
