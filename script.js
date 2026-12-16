@@ -1,13 +1,5 @@
-const select = (query, parent = document) => [...parent.querySelectorAll(query)]
-      const selectOne = (query, parent = document) => parent.querySelector(query)
+const canvas = document.querySelector('canvas');
+const context = canvas.getContext('2d');
 
-      select('.palette__color').forEach(
-        element => element.style.backgroundColor = element.dataset.color
-      )
-
-      selectOne('.tools__box').addEventListener('click', ({ target }) => {
-        if (target.nodeName === 'BUTTON') {
-          target.classList.remove('win-border')
-          target.classList.add('win-border-inset')
-        }
-      })
+context.fillStyle = 'white';
+context.fillRect(0, 0, canvas.width, canvas.height);
