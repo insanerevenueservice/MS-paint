@@ -10,58 +10,96 @@
 <body>
   <main class="paint-window">
     <header class="title-bar">
-      <div class="title-bar__name"><span class="paint-mark" aria-hidden="true">▰</span> untitled - Paint</div>
-      <div class="title-bar__buttons" aria-hidden="true"><span>_</span><span>□</span><span>×</span></div>
+      <div class="title"><span class="app-icon">▧</span> untitled - Paint</div>
+      <div class="window-buttons" aria-hidden="true"><span>_</span><span>□</span><span>×</span></div>
     </header>
 
     <nav class="menu-bar" aria-label="Paint menu">
-      <span>File</span><span>Edit</span><span>View</span><span>Image</span><span>Colors</span><span>Help</span>
+      <span><u>F</u>ile</span><span><u>E</u>dit</span><span><u>V</u>iew</span>
+      <span><u>I</u>mage</span><span><u>C</u>olors</span><span><u>H</u>elp</span>
     </nav>
 
-    <section class="workspace">
-      <aside class="tools" aria-label="Drawing tools">
-        <button class="tool-button is-active" type="button" data-tool="pencil" aria-pressed="true" title="Pencil">✎ <span>Pencil</span></button>
-        <button class="tool-button" type="button" data-tool="eraser" aria-pressed="false" title="Eraser">▱ <span>Eraser</span></button>
+    <section class="work-area">
+      <aside class="tool-column">
+        <div class="tool-grid" role="group" aria-label="Paint tools">
+          <button class="tool-button selected" type="button" data-tool="free-select" title="Free-form select" aria-label="Free-form select">⌁</button>
+          <button class="tool-button" type="button" data-tool="select" title="Select" aria-label="Select">▧</button>
+          <button class="tool-button" type="button" data-tool="eraser" title="Eraser" aria-label="Eraser">▱</button>
+          <button class="tool-button" type="button" data-tool="fill" title="Fill with color" aria-label="Fill with color">▨</button>
+          <button class="tool-button" type="button" data-tool="picker" title="Pick color" aria-label="Pick color">⌖</button>
+          <button class="tool-button" type="button" data-tool="magnifier" title="Magnifier" aria-label="Magnifier">⌕</button>
+          <button class="tool-button selected" type="button" data-tool="pencil" title="Pencil" aria-label="Pencil">✎</button>
+          <button class="tool-button" type="button" data-tool="brush" title="Brush" aria-label="Brush">▰</button>
+          <button class="tool-button" type="button" data-tool="airbrush" title="Airbrush" aria-label="Airbrush">⁙</button>
+          <button class="tool-button" type="button" data-tool="text" title="Text" aria-label="Text">A</button>
+          <button class="tool-button" type="button" data-tool="line" title="Line" aria-label="Line">／</button>
+          <button class="tool-button" type="button" data-tool="curve" title="Curve" aria-label="Curve">⌒</button>
+          <button class="tool-button" type="button" data-tool="rectangle" title="Rectangle" aria-label="Rectangle">□</button>
+          <button class="tool-button" type="button" data-tool="polygon" title="Polygon" aria-label="Polygon">⬠</button>
+          <button class="tool-button" type="button" data-tool="ellipse" title="Ellipse" aria-label="Ellipse">○</button>
+          <button class="tool-button" type="button" data-tool="rounded-rectangle" title="Rounded rectangle" aria-label="Rounded rectangle">▢</button>
+        </div>
 
-        <label class="size-control" for="brush-size">Brush size <output id="size-value" for="brush-size">4</output></label>
-        <input id="brush-size" type="range" min="1" max="40" value="4">
-        <button class="action-button" id="clear-canvas" type="button">Clear canvas</button>
-        <button class="action-button" id="save-image" type="button">Save PNG</button>
+        <div class="tool-options">
+          <div class="options-title">Tool options</div>
+          <div class="option-choices" aria-label="Tool options">
+            <button type="button" class="option-choice active" title="Option 1">▱</button>
+            <button type="button" class="option-choice" title="Option 2">▰</button>
+            <button type="button" class="option-choice" title="Option 3">▤</button>
+          </div>
+          <label for="brush-size">Size: <output id="size-value" for="brush-size">4</output></label>
+          <input id="brush-size" type="range" min="1" max="40" value="4">
+        </div>
       </aside>
 
-      <div class="canvas-area">
-        <div class="canvas-frame">
-          <canvas id="paint-canvas" width="1000" height="700" aria-label="Drawing canvas"></canvas>
+      <section class="canvas-panel" aria-label="Drawing area">
+        <div class="canvas-scroll">
+          <div class="canvas-frame">
+            <canvas id="paint-canvas" width="1000" height="700" aria-label="Drawing canvas"></canvas>
+          </div>
         </div>
-      </div>
+        <div class="horizontal-scroll" aria-hidden="true"><span></span></div>
+      </section>
     </section>
 
-    <footer class="footer">
-      <div class="palette-heading">
-        <span>Colours</span>
-        <span>Selected: <span id="current-color-name">Black</span></span>
+    <footer class="bottom-area">
+      <div class="colour-section">
+        <div class="colour-indicator" aria-label="Current colours">
+          <div class="background-colour"></div>
+          <div class="foreground-colour" id="foreground-colour"></div>
+        </div>
+        <div class="palette-wrap">
+          <div class="palette" role="group" aria-label="Choose drawing colour">
+            <button class="palette-color" type="button" data-color="#000000" style="--swatch:#000000" aria-label="Black" aria-pressed="true"></button>
+            <button class="palette-color" type="button" data-color="#ffffff" style="--swatch:#ffffff" aria-label="White"></button>
+            <button class="palette-color" type="button" data-color="#808080" style="--swatch:#808080" aria-label="Gray"></button>
+            <button class="palette-color" type="button" data-color="#c0c0c0" style="--swatch:#c0c0c0" aria-label="Silver"></button>
+            <button class="palette-color" type="button" data-color="#800000" style="--swatch:#800000" aria-label="Maroon"></button>
+            <button class="palette-color" type="button" data-color="#ff0000" style="--swatch:#ff0000" aria-label="Red"></button>
+            <button class="palette-color" type="button" data-color="#808000" style="--swatch:#808000" aria-label="Olive"></button>
+            <button class="palette-color" type="button" data-color="#ffff00" style="--swatch:#ffff00" aria-label="Yellow"></button>
+            <button class="palette-color" type="button" data-color="#008000" style="--swatch:#008000" aria-label="Green"></button>
+            <button class="palette-color" type="button" data-color="#00ff00" style="--swatch:#00ff00" aria-label="Lime"></button>
+            <button class="palette-color" type="button" data-color="#008080" style="--swatch:#008080" aria-label="Teal"></button>
+            <button class="palette-color" type="button" data-color="#00ffff" style="--swatch:#00ffff" aria-label="Aqua"></button>
+            <button class="palette-color" type="button" data-color="#000080" style="--swatch:#000080" aria-label="Navy"></button>
+            <button class="palette-color" type="button" data-color="#0000ff" style="--swatch:#0000ff" aria-label="Blue"></button>
+            <button class="palette-color" type="button" data-color="#800080" style="--swatch:#800080" aria-label="Purple"></button>
+            <button class="palette-color" type="button" data-color="#ff00ff" style="--swatch:#ff00ff" aria-label="Fuchsia"></button>
+            <button class="palette-color" type="button" data-color="#ffcc99" style="--swatch:#ffcc99" aria-label="Peach"></button>
+            <button class="palette-color" type="button" data-color="#804000" style="--swatch:#804000" aria-label="Brown"></button>
+            <button class="palette-color" type="button" data-color="#ff9999" style="--swatch:#ff9999" aria-label="Light red"></button>
+            <button class="palette-color" type="button" data-color="#ffff99" style="--swatch:#ffff99" aria-label="Light yellow"></button>
+            <button class="palette-color" type="button" data-color="#99ff99" style="--swatch:#99ff99" aria-label="Light green"></button>
+            <button class="palette-color" type="button" data-color="#99ffff" style="--swatch:#99ffff" aria-label="Light cyan"></button>
+            <button class="palette-color" type="button" data-color="#9999ff" style="--swatch:#9999ff" aria-label="Light blue"></button>
+            <button class="palette-color" type="button" data-color="#ff99ff" style="--swatch:#ff99ff" aria-label="Light magenta"></button>
+          </div>
+          <div class="colour-caption">Click a colour to select it</div>
+        </div>
       </div>
-      <div class="palette" role="group" aria-label="Choose drawing colour">
-        <button class="palette-color" type="button" data-color="#000000" style="--swatch:#000000" aria-label="Black" aria-pressed="true"></button>
-        <button class="palette-color" type="button" data-color="#7f7f7f" style="--swatch:#7f7f7f" aria-label="Gray"></button>
-        <button class="palette-color" type="button" data-color="#ffffff" style="--swatch:#ffffff" aria-label="White"></button>
-        <button class="palette-color" type="button" data-color="#840211" style="--swatch:#840211" aria-label="Dark red"></button>
-        <button class="palette-color" type="button" data-color="#ff0000" style="--swatch:#ff0000" aria-label="Red"></button>
-        <button class="palette-color" type="button" data-color="#ff7f00" style="--swatch:#ff7f00" aria-label="Orange"></button>
-        <button class="palette-color" type="button" data-color="#ffff00" style="--swatch:#ffff00" aria-label="Yellow"></button>
-        <button class="palette-color" type="button" data-color="#807f22" style="--swatch:#807f22" aria-label="Olive"></button>
-        <button class="palette-color" type="button" data-color="#00ff00" style="--swatch:#00ff00" aria-label="Lime"></button>
-        <button class="palette-color" type="button" data-color="#007f1e" style="--swatch:#007f1e" aria-label="Green"></button>
-        <button class="palette-color" type="button" data-color="#00ffff" style="--swatch:#00ffff" aria-label="Cyan"></button>
-        <button class="palette-color" type="button" data-color="#007f7e" style="--swatch:#007f7e" aria-label="Teal"></button>
-        <button class="palette-color" type="button" data-color="#0000ff" style="--swatch:#0000ff" aria-label="Blue"></button>
-        <button class="palette-color" type="button" data-color="#00007c" style="--swatch:#00007c" aria-label="Navy"></button>
-        <button class="palette-color" type="button" data-color="#8b00ff" style="--swatch:#8b00ff" aria-label="Purple"></button>
-        <button class="palette-color" type="button" data-color="#83007d" style="--swatch:#83007d" aria-label="Magenta"></button>
-        <button class="palette-color" type="button" data-color="#ffb6c1" style="--swatch:#ffb6c1" aria-label="Pink"></button>
-        <button class="palette-color" type="button" data-color="#8b4513" style="--swatch:#8b4513" aria-label="Brown"></button>
-      </div>
-      <p class="status" id="status" role="status" aria-live="polite">Ready. Choose a colour and draw on the canvas.</p>
+      <div class="status-row"><span id="status" role="status" aria-live="polite">For Help, click Help Topics on the Help Menu</span><span>100%</span></div>
+      <div class="action-row"><button id="clear-canvas" type="button">Clear Image</button><button id="save-image" type="button">Save as</button></div>
     </footer>
   </main>
 </body>
