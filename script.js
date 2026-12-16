@@ -16,3 +16,11 @@ canvas.addEventListener('mouseup', () => {
 canvas.addEventListener('mouseleave', () => {
   isDrawing = false;
 });
+canvas.addEventListener('mousemove', (event) => {
+  if (!isDrawing) return;
+
+  context.fillStyle = 'black';
+ context.beginPath();
+context.arc(event.offsetX, event.offsetY, 2, 0, Math.PI * 2);
+context.fill();
+});
