@@ -22,7 +22,14 @@ let zoomed = false;
 let undoStack = [];
 let redoStack = [];
 let selection = null;
-let freeSelectionPoints = [];
+let selectionDrag = null;
+let selectionPoints = [];
+let overlay = document.createElement('canvas');
+overlay.width = canvas.width;
+overlay.height = canvas.height;
+overlay.className = 'selection-overlay';
+canvas.parentElement.appendChild(overlay);
+const overlayCtx = overlay.getContext('2d');
 
 const shapeTools = ['line','curve','rectangle','polygon','ellipse','rounded-rectangle'];
 const toolsWithDrawing = ['pencil','eraser','brush','airbrush',...shapeTools];
@@ -120,7 +127,8 @@ function fillAt(p) {
     if(px<0||py<0||px>=width||py>=height) continue;
     const pos=py*width+px, idx=pos*4;
     if(seen[pos]) continue; seen[pos]=1;
-    if(Math.abs(data[idx]-target[0])>12||Math.abs(data[idx+1]-target[1])>12||Math.abs(data[idx+2]-target[2])>12||data[idx+3]!==target[3]) continue;
+    const tolerance = 52;
+    if(Math.abs(data[idx]-target[0])>tolerance||Math.abs(data[idx+1]-target[1])>tolerance||Math.abs(data[idx+2]-target[2])>tolerance||data[idx+3]!==target[3]) continue;
     data[idx]=replacement[0]; data[idx+1]=replacement[1]; data[idx+2]=replacement[2]; data[idx+3]=255;
     stack.push([px+1,py],[px-1,py],[px,py+1],[px,py-1]);
   }
@@ -133,15 +141,74 @@ function pickAt(p) {
   colourButtons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.color.toLowerCase()===currentColour)));
   say('Colour picked: '+currentColour+'.');
 }
-function beginSelection(p) {
-  selection={x:p.x,y:p.y,w:0,h:0};
-  freeSelectionPoints=[p];
+function clearSelectionOverlay() {
+  overlayCtx.clearRect(0,0,overlay.width,overlay.height);
 }
-function drawSelectionPreview() {
+function drawSelectionOutline() {
+  clearSelectionOverlay();
   if(!selection) return;
-  ctx.putImageData(beforeAction,0,0);
-  ctx.save(); ctx.setLineDash([4,3]); ctx.strokeStyle='#000'; ctx.lineWidth=1;
-  ctx.strokeRect(selection.x,selection.y,selection.w,selection.h); ctx.restore();
+  overlayCtx.save();
+  overlayCtx.strokeStyle='#000';
+  overlayCtx.lineWidth=1;
+  overlayCtx.setLineDash([4,3]);
+  overlayCtx.lineDashOffset=0;
+  overlayCtx.beginPath();
+  if(selection.points) {
+    overlayCtx.moveTo(selection.x+selection.points[0].x,selection.y+selection.points[0].y);
+    for(let i=1;i<selection.points.length;i++) overlayCtx.lineTo(selection.x+selection.points[i].x,selection.y+selection.points[i].y);
+    overlayCtx.closePath();
+  } else overlayCtx.rect(selection.x,selection.y,selection.w,selection.h);
+  overlayCtx.stroke();
+  overlayCtx.restore();
+}
+function pointInsideSelection(p) {
+  return selection && p.x>=selection.x && p.x<=selection.x+selection.w && p.y>=selection.y && p.y<=selection.y+selection.h;
+}
+function makeSelection(points, isFreeform) {
+  if(!points || points.length<2) return;
+  const xs=points.map(p=>p.x), ys=points.map(p=>p.y);
+  const left=Math.max(0,Math.floor(Math.min(...xs))), top=Math.max(0,Math.floor(Math.min(...ys)));
+  const right=Math.min(canvas.width,Math.ceil(Math.max(...xs))), bottom=Math.min(canvas.height,Math.ceil(Math.max(...ys)));
+  const w=Math.max(1,right-left), h=Math.max(1,bottom-top);
+  const cutout=document.createElement('canvas');
+  cutout.width=w; cutout.height=h;
+  const cutCtx=cutout.getContext('2d');
+  cutCtx.save();
+  cutCtx.beginPath();
+  if(isFreeform) {
+    cutCtx.moveTo(points[0].x-left,points[0].y-top);
+    for(let i=1;i<points.length;i++) cutCtx.lineTo(points[i].x-left,points[i].y-top);
+    cutCtx.closePath();
+  } else cutCtx.rect(0,0,w,h);
+  cutCtx.clip();
+  cutCtx.drawImage(canvas,left,top,w,h,0,0,w,h);
+  cutCtx.restore();
+
+  ctx.save();
+  ctx.globalCompositeOperation='destination-out';
+  ctx.drawImage(cutout,left,top);
+  ctx.restore();
+  ctx.drawImage(cutout,left,top);
+  selection={
+    canvas:cutout,x:left,y:top,w,h,
+    points:isFreeform?points.map(p=>({x:p.x-left,y:p.y-top})):null
+  };
+  drawSelectionOutline();
+}
+function commitSelection() {
+  selection=null;
+  clearSelectionOverlay();
+}
+function moveSelectionTo(x,y) {
+  if(!selection) return;
+  ctx.save();
+  ctx.globalCompositeOperation='destination-out';
+  ctx.drawImage(selection.canvas,selection.x,selection.y);
+  ctx.restore();
+  selection.x=Math.max(0,Math.min(canvas.width-selection.w,x));
+  selection.y=Math.max(0,Math.min(canvas.height-selection.h,y));
+  ctx.drawImage(selection.canvas,selection.x,selection.y);
+  drawSelectionOutline();
 }
 function chooseTool(tool) {
   activeTool=tool;
@@ -186,6 +253,7 @@ function start(event) {
     canvas.style.width=zoomed?'200%':'100%';
     canvas.style.maxWidth=zoomed?'none':'100%';
     canvas.parentElement.style.width=zoomed?'200%':'100%';
+    overlay.style.width=zoomed?'200%':'100%';
     canvas.style.cursor=zoomed?'zoom-out':'zoom-in';
     say(zoomed?'Zoomed in to 200%. Click again to return to 100%.':'Zoom returned to 100%.');
     return;
@@ -193,12 +261,26 @@ function start(event) {
   if(activeTool==='picker') { pickAt(p); return; }
   if(activeTool==='fill') { saveHistory(); fillAt(p); updateHistoryButtons(); say('Area filled.'); return; }
   if(activeTool==='text') { finishText(p); return; }
+
   if(activeTool==='select'||activeTool==='free-select') {
-    saveHistory(); beforeAction=ctx.getImageData(0,0,canvas.width,canvas.height);
-    beginSelection(p); drawing=true; canvas.setPointerCapture(event.pointerId); return;
+    if(selection && pointInsideSelection(p)) {
+      selectionDrag={offsetX:p.x-selection.x,offsetY:p.y-selection.y};
+      drawing=true;
+      canvas.setPointerCapture(event.pointerId);
+      return;
+    }
+    if(selection) commitSelection();
+    saveHistory();
+    selectionPoints=[p];
+    drawing=true;
+    canvas.setPointerCapture(event.pointerId);
+    return;
   }
+
   if(!toolsWithDrawing.includes(activeTool)) return;
-  saveHistory(); beforeAction=ctx.getImageData(0,0,canvas.width,canvas.height);
+  if(selection) commitSelection();
+  saveHistory();
+  beforeAction=ctx.getImageData(0,0,canvas.width,canvas.height);
   drawing=true; startPoint=p; lastPoint=p; canvas.setPointerCapture(event.pointerId);
   if(['pencil','eraser','brush'].includes(activeTool)) drawDot(p);
   if(activeTool==='airbrush') spray(p);
@@ -207,9 +289,22 @@ function move(event) {
   if(!drawing) return;
   const p=pointFromEvent(event);
   if(activeTool==='select'||activeTool==='free-select') {
-    selection.w=p.x-selection.x; selection.h=p.y-selection.y;
-    if(activeTool==='free-select') freeSelectionPoints.push(p);
-    drawSelectionPreview(); return;
+    if(selectionDrag && selection) {
+      moveSelectionTo(p.x-selectionDrag.offsetX,p.y-selectionDrag.offsetY);
+    } else {
+      selectionPoints.push(p);
+      clearSelectionOverlay();
+      overlayCtx.save(); overlayCtx.setLineDash([4,3]); overlayCtx.strokeStyle='#000'; overlayCtx.lineWidth=1;
+      overlayCtx.beginPath(); overlayCtx.moveTo(selectionPoints[0].x,selectionPoints[0].y);
+      for(let i=1;i<selectionPoints.length;i++) overlayCtx.lineTo(selectionPoints[i].x,selectionPoints[i].y);
+      if(activeTool==='select' && selectionPoints.length>1) {
+        const first=selectionPoints[0], last=selectionPoints[selectionPoints.length-1];
+        overlayCtx.clearRect(0,0,overlay.width,overlay.height);
+        overlayCtx.strokeRect(first.x,first.y,last.x-first.x,last.y-first.y);
+      }
+      overlayCtx.stroke(); overlayCtx.restore();
+    }
+    return;
   }
   if(['pencil','eraser','brush'].includes(activeTool)) drawStroke(lastPoint,p);
   else if(activeTool==='airbrush') spray(p);
@@ -222,11 +317,16 @@ function move(event) {
 function end(event) {
   if(!drawing) return;
   if(activeTool==='select'||activeTool==='free-select') {
-    const p=pointFromEvent(event);
-    selection.w=p.x-selection.x; selection.h=p.y-selection.y;
-    ctx.putImageData(beforeAction,0,0);
-    ctx.save(); ctx.setLineDash([4,3]); ctx.strokeStyle='#000'; ctx.strokeRect(selection.x,selection.y,selection.w,selection.h); ctx.restore();
-    say('Selection marked. Press Delete to clear the selected area.');
+    if(selectionDrag) {
+      selectionDrag=null;
+      say('Selection moved. Drag inside it again to move it, or click outside to finish.');
+    } else {
+      selectionPoints.push(pointFromEvent(event));
+      clearSelectionOverlay();
+      makeSelection(selectionPoints,activeTool==='free-select');
+      say(activeTool==='free-select'?'Free-form area selected. Drag inside it to move it.':'Area selected. Drag inside it to move it.');
+      selectionPoints=[];
+    }
   } else if(shapeTools.includes(activeTool)) {
     ctx.putImageData(beforeAction,0,0);
     drawShape(activeTool,startPoint,pointFromEvent(event));
@@ -235,7 +335,7 @@ function end(event) {
   updateHistoryButtons();
 }
 function clearImage() {
-  saveHistory(); ctx.fillStyle='#fff'; ctx.fillRect(0,0,canvas.width,canvas.height);
+  saveHistory(); ctx.fillStyle='#fff'; ctx.fillRect(0,0,canvas.width,canvas.height);\nclearSelectionOverlay();
   selection=null; updateHistoryButtons(); say('Image cleared.');
 }
 function saveImage() {
@@ -264,10 +364,14 @@ canvas.addEventListener('pointercancel',end);
 window.addEventListener('keydown',event=>{
   if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='z'){event.preventDefault();undo();}
   else if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='y'){event.preventDefault();redo();}
+  else if(event.key==='Escape'&&selection){commitSelection();say('Selection finished.');}
   else if(event.key==='Delete'&&selection){
     saveHistory();
-    const x=Math.min(selection.x,selection.x+selection.w), y=Math.min(selection.y,selection.y+selection.h);
-    ctx.fillStyle='#fff'; ctx.fillRect(x,y,Math.abs(selection.w),Math.abs(selection.h));
+    ctx.save(); ctx.globalCompositeOperation='destination-out'; ctx.drawImage(selection.canvas,selection.x,selection.y); ctx.restore();
+    commitSelection(); updateHistoryButtons(); say('Selected area deleted.');
+  }
+});
+ctx.fillStyle='#fff'; ctx.fillRect(x,y,Math.abs(selection.w),Math.abs(selection.h));
     selection=null; updateHistoryButtons(); say('Selected area erased.');
   }
 });
