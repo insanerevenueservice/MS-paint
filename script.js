@@ -27,6 +27,8 @@ let redoStack = [];
 let selection = null;
 let selectionDrag = null;
 let selectionPoints = [];
+let curveEdit = null;
+let curveDragStage = 0;
 let overlay = document.createElement('canvas');
 overlay.width = canvas.width;
 overlay.height = canvas.height;
@@ -97,11 +99,7 @@ function drawShape(tool,a,b) {
   ctx.lineWidth=brushSize; ctx.lineJoin='round'; ctx.lineCap='round';
   ctx.beginPath();
   if (tool==='line') { ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); }
-  if (tool==='curve') {
-    const dx=b.x-a.x, dy=b.y-a.y;
-    ctx.moveTo(a.x,a.y);
-    ctx.quadraticCurveTo((a.x+b.x)/2-dy*.28,(a.y+b.y)/2+dx*.28,b.x,b.y);
-  }
+  if (tool==='curve') { ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); }
   if (tool==='rectangle') ctx.rect(left,top,w,h);
   if (tool==='ellipse') ctx.ellipse(left+w/2,top+h/2,w/2,h/2,0,0,Math.PI*2);
   if (tool==='rounded-rectangle') {
@@ -117,6 +115,28 @@ function drawShape(tool,a,b) {
     ctx.lineTo(left+w*.18,top+h); ctx.lineTo(left,top+h*.38); ctx.closePath();
   }
   ctx.stroke();
+}
+function drawCurvePreview(edit, control1, control2) {
+  ctx.putImageData(edit.before,0,0);
+  ctx.strokeStyle=currentColour; ctx.lineWidth=brushSize;
+  ctx.lineJoin='round'; ctx.lineCap='round';
+  ctx.beginPath();
+  ctx.moveTo(edit.a.x,edit.a.y);
+  ctx.bezierCurveTo(
+    control1.x,control1.y,
+    control2.x,control2.y,
+    edit.b.x,edit.b.y
+  );
+  ctx.stroke();
+}
+function finishCurve() {
+  if (!curveEdit) return;
+  const midpoint={x:(curveEdit.a.x+curveEdit.b.x)/2,y:(curveEdit.a.y+curveEdit.b.y)/2};
+  drawCurvePreview(curveEdit,curveEdit.control1||midpoint,curveEdit.control2||midpoint);
+  curveEdit=null;
+  curveDragStage=0;
+  beforeAction=null;
+  updateHistoryButtons();
 }
 function fillAt(p) {
   // While a selection is active, flood-fill its floating image instead
@@ -288,6 +308,7 @@ function moveSelectionTo(x, y) {
   drawSelectionOutline();
 }
 function chooseTool(tool) {
+  if (curveEdit && tool!=='curve') finishCurve();
   activeTool=tool;
   toolButtons.forEach(b=>{
     const chosen=b.dataset.tool===tool;
@@ -354,6 +375,12 @@ function start(event) {
     return;
   }
 
+  if(activeTool==='curve' && curveEdit) {
+    drawing=true;
+    curveDragStage=curveEdit.control1 ? 2 : 1;
+    canvas.setPointerCapture(event.pointerId);
+    return;
+  }
   if(!toolsWithDrawing.includes(activeTool)) return;
   if(selection) commitSelection();
   saveHistory();
@@ -391,7 +418,12 @@ function move(event) {
     }
     return;
   }
-  if(['pencil','eraser','brush'].includes(activeTool)) drawStroke(lastPoint,p);
+  if(activeTool==='curve' && curveEdit) {
+    const midpoint={x:(curveEdit.a.x+curveEdit.b.x)/2,y:(curveEdit.a.y+curveEdit.b.y)/2};
+    const control1=curveDragStage===1?p:curveEdit.control1;
+    const control2=curveDragStage===2?p:midpoint;
+    drawCurvePreview(curveEdit,control1,control2);
+  } else if(['pencil','eraser','brush'].includes(activeTool)) drawStroke(lastPoint,p);
   else if(activeTool==='airbrush') spray(p);
   else if(shapeTools.includes(activeTool)) {
     ctx.putImageData(beforeAction,0,0);
@@ -412,11 +444,29 @@ function end(event) {
       say(activeTool==='free-select'?'Free-form area selected. Drag inside it to move it.':'Area selected. Drag inside it to move it.');
       selectionPoints=[];
     }
+  } else if(activeTool==='curve') {
+    const p=pointFromEvent(event);
+    if (!curveEdit) {
+      curveEdit={before:beforeAction,a:startPoint,b:p,control1:null,control2:null};
+      ctx.putImageData(curveEdit.before,0,0);
+      ctx.strokeStyle=currentColour; ctx.lineWidth=brushSize; ctx.lineCap='round';
+      ctx.beginPath(); ctx.moveTo(startPoint.x,startPoint.y); ctx.lineTo(p.x,p.y); ctx.stroke();
+    } else if(curveDragStage===1) {
+      curveEdit.control1=p;
+      const midpoint={x:(curveEdit.a.x+curveEdit.b.x)/2,y:(curveEdit.a.y+curveEdit.b.y)/2};
+      drawCurvePreview(curveEdit,p,midpoint);
+    } else {
+      curveEdit.control2=p;
+      drawCurvePreview(curveEdit,curveEdit.control1,p);
+      curveEdit=null; curveDragStage=0; beforeAction=null;
+      updateHistoryButtons();
+    }
   } else if(shapeTools.includes(activeTool)) {
     ctx.putImageData(beforeAction,0,0);
     drawShape(activeTool,startPoint,pointFromEvent(event));
   }
-  drawing=false; startPoint=null; lastPoint=null; beforeAction=null;
+  drawing=false; startPoint=null; lastPoint=null;
+  if(activeTool!=='curve' || !curveEdit) beforeAction=null;
   updateHistoryButtons();
 }
 function clearImage() {
