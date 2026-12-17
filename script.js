@@ -2,18 +2,19 @@ const canvas = document.querySelector('#paint-canvas');
 const ctx = canvas.getContext('2d', { willReadFrequently: true });
 const toolButtons = document.querySelectorAll('[data-tool]');
 const colourButtons = document.querySelectorAll('[data-color]');
-const brushSizeInput = document.querySelector('#brush-size');
-const sizeValue = document.querySelector('#size-value');
 const clearButton = document.querySelector('#clear-canvas');
 const saveButton = document.querySelector('#save-image');
 const undoButton = document.querySelector('#undo-button');
 const redoButton = document.querySelector('#redo-button');
 const status = document.querySelector('#status');
 const foregroundColour = document.querySelector('#foreground-colour');
+const backgroundColourElement = document.querySelector('#background-colour');
+const swapColoursButton = document.querySelector('#swap-colours');
 
 let activeTool = 'pencil';
 let currentColour = '#000000';
-let brushSize = Number(brushSizeInput.value);
+let backgroundColour = '#ffffff';
+let brushSize = 4;
 let drawing = false;
 let startPoint = null;
 let lastPoint = null;
@@ -67,7 +68,7 @@ function colourToRgba(hex) {
   return [(n>>16)&255,(n>>8)&255,n&255,255];
 }
 function drawDot(p) {
-  ctx.fillStyle = activeTool === 'eraser' ? '#fff' : currentColour;
+  ctx.fillStyle = activeTool === 'eraser' ? backgroundColour : currentColour;
   const radius = (activeTool === 'eraser' ? brushSize*3 : activeTool === 'brush' ? brushSize*2 : brushSize)/2;
   ctx.beginPath(); ctx.arc(p.x,p.y,Math.max(0.5,radius),0,Math.PI*2); ctx.fill();
 }
@@ -75,7 +76,7 @@ function drawStroke(a,b) {
   ctx.beginPath();
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   ctx.lineWidth = activeTool === 'eraser' ? brushSize*3 : activeTool === 'brush' ? brushSize*2 : brushSize;
-  ctx.strokeStyle = activeTool === 'eraser' ? '#fff' : currentColour;
+  ctx.strokeStyle = activeTool === 'eraser' ? backgroundColour : currentColour;
   ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke();
 }
 function spray(p) {
@@ -430,17 +431,38 @@ function saveImage() {
   const link=document.createElement('a'); link.download='my-painting.png';
   link.href=canvas.toDataURL('image/png'); link.click(); say('PNG image saved.');
 }
-function chooseColour(button) {
-  currentColour=button.dataset.color; foregroundColour.style.background=currentColour;
-  colourButtons.forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
-  say(button.getAttribute('aria-label')+' selected.');
+function chooseColour(button, asBackground = false) {
+  const chosenColour = button.dataset.color;
+  if (asBackground) {
+    backgroundColour = chosenColour;
+    backgroundColourElement.style.background = backgroundColour;
+    say(button.getAttribute('aria-label') + ' set as background colour.');
+  } else {
+    currentColour = chosenColour;
+    foregroundColour.style.background = currentColour;
+    say(button.getAttribute('aria-label') + ' set as foreground colour.');
+  }
+  colourButtons.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.color.toLowerCase() === currentColour)));
+}
+function swapColours() {
+  const previousForeground = currentColour;
+  currentColour = backgroundColour;
+  backgroundColour = previousForeground;
+  foregroundColour.style.background = currentColour;
+  backgroundColourElement.style.background = backgroundColour;
+  colourButtons.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.color.toLowerCase() === currentColour)));
+  say('Foreground and background colours swapped.');
 }
 
 toolButtons.forEach(b=>b.addEventListener('click',()=>chooseTool(b.dataset.tool)));
-colourButtons.forEach(b=>b.addEventListener('click',()=>chooseColour(b)));
-brushSizeInput.addEventListener('input',()=>{
-  brushSize=Number(brushSizeInput.value); sizeValue.value=String(brushSize); sizeValue.textContent=String(brushSize);
+colourButtons.forEach(b => {
+  b.addEventListener('click', () => chooseColour(b, false));
+  b.addEventListener('contextmenu', event => {
+    event.preventDefault();
+    chooseColour(b, true);
+  });
 });
+swapColoursButton?.addEventListener('click', swapColours);
 clearButton.addEventListener('click',clearImage);
 saveButton.addEventListener('click',saveImage);
 undoButton?.addEventListener('click',undo);
