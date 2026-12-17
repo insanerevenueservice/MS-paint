@@ -127,7 +127,7 @@ function fillAt(p) {
     if(px<0||py<0||px>=width||py>=height) continue;
     const pos=py*width+px, idx=pos*4;
     if(seen[pos]) continue; seen[pos]=1;
-    const tolerance = 52;
+    const tolerance = 90;
     if(Math.abs(data[idx]-target[0])>tolerance||Math.abs(data[idx+1]-target[1])>tolerance||Math.abs(data[idx+2]-target[2])>tolerance||data[idx+3]!==target[3]) continue;
     data[idx]=replacement[0]; data[idx+1]=replacement[1]; data[idx+2]=replacement[2]; data[idx+3]=255;
     stack.push([px+1,py],[px-1,py],[px,py+1],[px,py-1]);
