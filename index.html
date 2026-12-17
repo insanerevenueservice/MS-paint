@@ -40,16 +40,6 @@
           <button class="tool-button" type="button" data-tool="rounded-rectangle" title="Rounded rectangle" aria-label="Rounded rectangle"><img src="assets/tool-rounded-rectangle.png" alt="" width="24" height="24"></button>
         </div>
 
-        <div class="tool-options">
-          <div class="options-title">Tool options</div>
-          <div class="option-choices" aria-label="Tool options">
-            <button type="button" class="option-choice active" title="Option 1">▱</button>
-            <button type="button" class="option-choice" title="Option 2">▰</button>
-            <button type="button" class="option-choice" title="Option 3">▤</button>
-          </div>
-          <label for="brush-size">Size: <output id="size-value" for="brush-size">4</output></label>
-          <input id="brush-size" type="range" min="1" max="40" value="4">
-        </div>
       </aside>
 
       <section class="canvas-panel" aria-label="Drawing area">
@@ -65,9 +55,10 @@
     <footer class="bottom-area">
       <div class="colour-section">
         <div class="colour-indicator" aria-label="Current colours">
-          <div class="background-colour"></div>
-          <div class="foreground-colour" id="foreground-colour"></div>
+          <div class="background-colour" id="background-colour" title="Background colour (right-click a palette colour)"></div>
+          <div class="foreground-colour" id="foreground-colour" title="Foreground colour (left-click a palette colour)"></div>
         </div>
+        <button id="swap-colours" class="swap-colours" type="button" title="Swap foreground and background colours" aria-label="Swap foreground and background colours">⇄</button>
         <div class="palette-wrap">
           <div class="palette" role="group" aria-label="Choose drawing colour">
             <button class="palette-color" type="button" data-color="#000000" style="--swatch:#000000" aria-label="Black" aria-pressed="true"></button>
