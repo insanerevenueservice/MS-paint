@@ -39,7 +39,10 @@
           <button class="tool-button" type="button" data-tool="ellipse" title="Ellipse" aria-label="Ellipse"><img src="assets/tool-ellipse.png" alt="" width="24" height="24"></button>
           <button class="tool-button" type="button" data-tool="rounded-rectangle" title="Rounded rectangle" aria-label="Rounded rectangle"><img src="assets/tool-rounded-rectangle.png" alt="" width="24" height="24"></button>
         </div>
-
+        <div class="size-control">
+          <label for="brush-size">Size: <output id="size-value" for="brush-size">4</output></label>
+          <input id="brush-size" type="range" min="1" max="40" value="4">
+        </div>
       </aside>
 
       <section class="canvas-panel" aria-label="Drawing area">
