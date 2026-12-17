@@ -146,68 +146,106 @@ function clearSelectionOverlay() {
 }
 function drawSelectionOutline() {
   clearSelectionOverlay();
-  if(!selection) return;
+  if (!selection) return;
+
+  // Draw the selected pixels on the separate overlay so they visibly lift
+  // off the page and can be moved without painting onto the original canvas.
+  overlayCtx.drawImage(selection.canvas, selection.x, selection.y);
+
   overlayCtx.save();
-  overlayCtx.strokeStyle='#000';
-  overlayCtx.lineWidth=1;
-  overlayCtx.setLineDash([4,3]);
-  overlayCtx.lineDashOffset=0;
+  overlayCtx.strokeStyle = '#000';
+  overlayCtx.lineWidth = 1;
+  overlayCtx.setLineDash([4, 3]);
   overlayCtx.beginPath();
-  if(selection.points) {
-    overlayCtx.moveTo(selection.x+selection.points[0].x,selection.y+selection.points[0].y);
-    for(let i=1;i<selection.points.length;i++) overlayCtx.lineTo(selection.x+selection.points[i].x,selection.y+selection.points[i].y);
+  if (selection.points) {
+    overlayCtx.moveTo(selection.x + selection.points[0].x, selection.y + selection.points[0].y);
+    for (let i = 1; i < selection.points.length; i++) {
+      overlayCtx.lineTo(selection.x + selection.points[i].x, selection.y + selection.points[i].y);
+    }
     overlayCtx.closePath();
-  } else overlayCtx.rect(selection.x,selection.y,selection.w,selection.h);
+  } else {
+    overlayCtx.rect(selection.x, selection.y, selection.w, selection.h);
+  }
   overlayCtx.stroke();
   overlayCtx.restore();
 }
+
 function pointInsideSelection(p) {
-  return selection && p.x>=selection.x && p.x<=selection.x+selection.w && p.y>=selection.y && p.y<=selection.y+selection.h;
+  return selection &&
+    p.x >= selection.x && p.x <= selection.x + selection.w &&
+    p.y >= selection.y && p.y <= selection.y + selection.h;
 }
+
 function makeSelection(points, isFreeform) {
-  if(!points || points.length<2) return;
-  const xs=points.map(p=>p.x), ys=points.map(p=>p.y);
-  const left=Math.max(0,Math.floor(Math.min(...xs))), top=Math.max(0,Math.floor(Math.min(...ys)));
-  const right=Math.min(canvas.width,Math.ceil(Math.max(...xs))), bottom=Math.min(canvas.height,Math.ceil(Math.max(...ys)));
-  const w=Math.max(1,right-left), h=Math.max(1,bottom-top);
-  const cutout=document.createElement('canvas');
-  cutout.width=w; cutout.height=h;
-  const cutCtx=cutout.getContext('2d');
+  if (!points || points.length < 2) return;
+
+  const xs = points.map(p => p.x);
+  const ys = points.map(p => p.y);
+  const left = Math.max(0, Math.floor(Math.min(...xs)));
+  const top = Math.max(0, Math.floor(Math.min(...ys)));
+  const right = Math.min(canvas.width, Math.ceil(Math.max(...xs)));
+  const bottom = Math.min(canvas.height, Math.ceil(Math.max(...ys)));
+  const w = Math.max(1, right - left);
+  const h = Math.max(1, bottom - top);
+
+  const cutout = document.createElement('canvas');
+  cutout.width = w;
+  cutout.height = h;
+  const cutCtx = cutout.getContext('2d');
+
   cutCtx.save();
   cutCtx.beginPath();
-  if(isFreeform) {
-    cutCtx.moveTo(points[0].x-left,points[0].y-top);
-    for(let i=1;i<points.length;i++) cutCtx.lineTo(points[i].x-left,points[i].y-top);
+  if (isFreeform) {
+    cutCtx.moveTo(points[0].x - left, points[0].y - top);
+    for (let i = 1; i < points.length; i++) {
+      cutCtx.lineTo(points[i].x - left, points[i].y - top);
+    }
     cutCtx.closePath();
-  } else cutCtx.rect(0,0,w,h);
+  } else {
+    cutCtx.rect(0, 0, w, h);
+  }
   cutCtx.clip();
-  cutCtx.drawImage(canvas,left,top,w,h,0,0,w,h);
+  cutCtx.drawImage(canvas, left, top, w, h, 0, 0, w, h);
   cutCtx.restore();
 
+  // Remove the selected area from the page, leaving the normal white
+  // Paint background behind the floating selection.
   ctx.save();
-  ctx.globalCompositeOperation='destination-out';
-  ctx.drawImage(cutout,left,top);
+  ctx.fillStyle = '#fff';
+  ctx.beginPath();
+  if (isFreeform) {
+    ctx.moveTo(points[0].x, points[0].y);
+    for (let i = 1; i < points.length; i++) ctx.lineTo(points[i].x, points[i].y);
+    ctx.closePath();
+  } else {
+    ctx.rect(left, top, w, h);
+  }
+  ctx.fill();
   ctx.restore();
-  ctx.drawImage(cutout,left,top);
-  selection={
-    canvas:cutout,x:left,y:top,w,h,
-    points:isFreeform?points.map(p=>({x:p.x-left,y:p.y-top})):null
+
+  selection = {
+    canvas: cutout,
+    x: left,
+    y: top,
+    w,
+    h,
+    points: isFreeform ? points.map(p => ({ x: p.x - left, y: p.y - top })) : null
   };
   drawSelectionOutline();
 }
+
 function commitSelection() {
-  selection=null;
+  if (selection) {
+    ctx.drawImage(selection.canvas, selection.x, selection.y);
+  }
+  selection = null;
   clearSelectionOverlay();
 }
-function moveSelectionTo(x,y) {
-  if(!selection) return;
-  ctx.save();
-  ctx.globalCompositeOperation='destination-out';
-  ctx.drawImage(selection.canvas,selection.x,selection.y);
-  ctx.restore();
-  selection.x=Math.max(0,Math.min(canvas.width-selection.w,x));
-  selection.y=Math.max(0,Math.min(canvas.height-selection.h,y));
-  ctx.drawImage(selection.canvas,selection.x,selection.y);
+
+function moveSelectionTo(x, y) {
+  if (!selection) return;
+  selection.x = Math.max(0, Math.min(canvas.width - selection.w, x));
+  selection.y = Math.max(0, Math.min(canvas.height - selection.h, y));
   drawSelectionOutline();
 }
 function chooseTool(tool) {
@@ -294,15 +332,23 @@ function move(event) {
     } else {
       selectionPoints.push(p);
       clearSelectionOverlay();
-      overlayCtx.save(); overlayCtx.setLineDash([4,3]); overlayCtx.strokeStyle='#000'; overlayCtx.lineWidth=1;
-      overlayCtx.beginPath(); overlayCtx.moveTo(selectionPoints[0].x,selectionPoints[0].y);
-      for(let i=1;i<selectionPoints.length;i++) overlayCtx.lineTo(selectionPoints[i].x,selectionPoints[i].y);
-      if(activeTool==='select' && selectionPoints.length>1) {
-        const first=selectionPoints[0], last=selectionPoints[selectionPoints.length-1];
-        overlayCtx.clearRect(0,0,overlay.width,overlay.height);
-        overlayCtx.strokeRect(first.x,first.y,last.x-first.x,last.y-first.y);
+      overlayCtx.save();
+      overlayCtx.setLineDash([4, 3]);
+      overlayCtx.strokeStyle = '#000';
+      overlayCtx.lineWidth = 1;
+      if (activeTool === 'select' && selectionPoints.length > 1) {
+        const first = selectionPoints[0];
+        const last = selectionPoints[selectionPoints.length - 1];
+        overlayCtx.strokeRect(first.x, first.y, last.x - first.x, last.y - first.y);
+      } else {
+        overlayCtx.beginPath();
+        overlayCtx.moveTo(selectionPoints[0].x, selectionPoints[0].y);
+        for (let i = 1; i < selectionPoints.length; i++) {
+          overlayCtx.lineTo(selectionPoints[i].x, selectionPoints[i].y);
+        }
+        overlayCtx.stroke();
       }
-      overlayCtx.stroke(); overlayCtx.restore();
+      overlayCtx.restore();
     }
     return;
   }
@@ -377,12 +423,10 @@ window.addEventListener('keydown', event => {
     commitSelection();
     say('Selection finished.');
   } else if (event.key === 'Delete' && selection) {
-    saveHistory();
-    ctx.save();
-    ctx.globalCompositeOperation = 'destination-out';
-    ctx.drawImage(selection.canvas, selection.x, selection.y);
-    ctx.restore();
-    commitSelection();
+    // The selected pixels have already been lifted off the canvas.
+    // Deleting them simply discards the floating selection.
+    selection = null;
+    clearSelectionOverlay();
     updateHistoryButtons();
     say('Selected area deleted.');
   }
