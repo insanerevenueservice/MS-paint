@@ -49,12 +49,14 @@ function updateHistoryButtons() {
   if (redoButton) redoButton.disabled = redoStack.length === 0;
 }
 function undo() {
+  if (selection) commitSelection();
   if (!undoStack.length) return;
   redoStack.push(ctx.getImageData(0,0,canvas.width,canvas.height));
   ctx.putImageData(undoStack.pop(),0,0);
   selection = null; clearSelectionOverlay(); updateHistoryButtons(); say('Undo.');
 }
 function redo() {
+  if (selection) commitSelection();
   if (!redoStack.length) return;
   undoStack.push(ctx.getImageData(0,0,canvas.width,canvas.height));
   ctx.putImageData(redoStack.pop(),0,0);
@@ -390,6 +392,7 @@ function clearImage() {
   say('Image cleared.');
 }
 function saveImage() {
+  if (selection) commitSelection();
   const link=document.createElement('a'); link.download='my-painting.png';
   link.href=canvas.toDataURL('image/png'); link.click(); say('PNG image saved.');
 }
