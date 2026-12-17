@@ -116,25 +116,59 @@ function drawShape(tool,a,b) {
   ctx.stroke();
 }
 function fillAt(p) {
-  const x=Math.floor(p.x), y=Math.floor(p.y);
-  if (x<0||y<0||x>=canvas.width||y>=canvas.height) return;
-  const image=ctx.getImageData(0,0,canvas.width,canvas.height);
-  const data=image.data, width=canvas.width, height=canvas.height;
-  const start=(y*width+x)*4, target=[data[start],data[start+1],data[start+2],data[start+3]];
-  const replacement=colourToRgba(currentColour);
-  if (target.every((v,i)=>v===replacement[i])) return;
-  const stack=[[x,y]], seen=new Uint8Array(width*height);
-  while(stack.length) {
-    const [px,py]=stack.pop();
-    if(px<0||py<0||px>=width||py>=height) continue;
-    const pos=py*width+px, idx=pos*4;
-    if(seen[pos]) continue; seen[pos]=1;
+  // While a selection is active, flood-fill its floating image instead
+  // of the page underneath it. This keeps the fill inside the selection.
+  const fillingSelection = Boolean(selection);
+  const targetCanvas = fillingSelection ? selection.canvas : canvas;
+  const targetCtx = targetCanvas.getContext('2d');
+  const x = Math.floor(fillingSelection ? p.x - selection.x : p.x);
+  const y = Math.floor(fillingSelection ? p.y - selection.y : p.y);
+
+  if (x < 0 || y < 0 || x >= targetCanvas.width || y >= targetCanvas.height) return;
+
+  const image = targetCtx.getImageData(0, 0, targetCanvas.width, targetCanvas.height);
+  const data = image.data;
+  const width = targetCanvas.width;
+  const height = targetCanvas.height;
+  const start = (y * width + x) * 4;
+  const target = [data[start], data[start + 1], data[start + 2], data[start + 3]];
+  const replacement = colourToRgba(currentColour);
+
+  // Free-form selections have transparent pixels outside their outline.
+  if (fillingSelection && target[3] === 0) return;
+  if (target.every((v, i) => v === replacement[i])) return;
+
+  const stack = [[x, y]];
+  const seen = new Uint8Array(width * height);
+  while (stack.length) {
+    const [px, py] = stack.pop();
+    if (px < 0 || py < 0 || px >= width || py >= height) continue;
+
+    const pos = py * width + px;
+    const idx = pos * 4;
+    if (seen[pos]) continue;
+    seen[pos] = 1;
+
+    // Alpha-zero pixels form the boundary of a free-form selection.
+    if (fillingSelection && data[idx + 3] === 0) continue;
+
     const tolerance = 90;
-    if(Math.abs(data[idx]-target[0])>tolerance||Math.abs(data[idx+1]-target[1])>tolerance||Math.abs(data[idx+2]-target[2])>tolerance||data[idx+3]!==target[3]) continue;
-    data[idx]=replacement[0]; data[idx+1]=replacement[1]; data[idx+2]=replacement[2]; data[idx+3]=255;
-    stack.push([px+1,py],[px-1,py],[px,py+1],[px,py-1]);
+    if (
+      Math.abs(data[idx] - target[0]) > tolerance ||
+      Math.abs(data[idx + 1] - target[1]) > tolerance ||
+      Math.abs(data[idx + 2] - target[2]) > tolerance ||
+      data[idx + 3] !== target[3]
+    ) continue;
+
+    data[idx] = replacement[0];
+    data[idx + 1] = replacement[1];
+    data[idx + 2] = replacement[2];
+    data[idx + 3] = 255;
+    stack.push([px + 1, py], [px - 1, py], [px, py + 1], [px, py - 1]);
   }
-  ctx.putImageData(image,0,0);
+
+  targetCtx.putImageData(image, 0, 0);
+  if (fillingSelection) drawSelectionOutline();
 }
 function pickAt(p) {
   const pixel=ctx.getImageData(Math.floor(p.x),Math.floor(p.y),1,1).data;
