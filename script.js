@@ -2,6 +2,8 @@ const canvas = document.querySelector('#paint-canvas');
 const ctx = canvas.getContext('2d', { willReadFrequently: true });
 const toolButtons = document.querySelectorAll('[data-tool]');
 const colourButtons = document.querySelectorAll('[data-color]');
+const brushSizeInput = document.querySelector('#brush-size');
+const sizeValue = document.querySelector('#size-value');
 const clearButton = document.querySelector('#clear-canvas');
 const saveButton = document.querySelector('#save-image');
 const undoButton = document.querySelector('#undo-button');
@@ -463,6 +465,13 @@ colourButtons.forEach(b => {
   });
 });
 swapColoursButton?.addEventListener('click', swapColours);
+brushSizeInput?.addEventListener('input', () => {
+  brushSize = Number(brushSizeInput.value);
+  if (sizeValue) {
+    sizeValue.value = String(brushSize);
+    sizeValue.textContent = String(brushSize);
+  }
+});
 clearButton.addEventListener('click',clearImage);
 saveButton.addEventListener('click',saveImage);
 undoButton?.addEventListener('click',undo);
