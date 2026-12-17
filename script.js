@@ -8,7 +8,7 @@ const clearButton = document.querySelector('#clear-canvas');
 const saveButton = document.querySelector('#save-image');
 const undoButton = document.querySelector('#undo-button');
 const redoButton = document.querySelector('#redo-button');
-const status = document.querySelector('#status');
+
 const foregroundColour = document.querySelector('#foreground-colour');
 const backgroundColourElement = document.querySelector('#background-colour');
 const swapColoursButton = document.querySelector('#swap-colours');
@@ -37,7 +37,7 @@ const overlayCtx = overlay.getContext('2d');
 const shapeTools = ['line','curve','rectangle','polygon','ellipse','rounded-rectangle'];
 const toolsWithDrawing = ['pencil','eraser','brush','airbrush',...shapeTools];
 
-function say(message) { status.textContent = message; }
+function say(message) { /* Tool explanations are hidden from the interface. */ }
 function pointFromEvent(event) {
   const r = canvas.getBoundingClientRect();
   return { x:(event.clientX-r.left)*(canvas.width/r.width), y:(event.clientY-r.top)*(canvas.height/r.height) };
