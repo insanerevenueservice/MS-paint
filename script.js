@@ -52,13 +52,13 @@ function undo() {
   if (!undoStack.length) return;
   redoStack.push(ctx.getImageData(0,0,canvas.width,canvas.height));
   ctx.putImageData(undoStack.pop(),0,0);
-  selection = null; updateHistoryButtons(); say('Undo.');
+  selection = null; clearSelectionOverlay(); updateHistoryButtons(); say('Undo.');
 }
 function redo() {
   if (!redoStack.length) return;
   undoStack.push(ctx.getImageData(0,0,canvas.width,canvas.height));
   ctx.putImageData(redoStack.pop(),0,0);
-  selection = null; updateHistoryButtons(); say('Redo.');
+  selection = null; clearSelectionOverlay(); updateHistoryButtons(); say('Redo.');
 }
 function colourToRgba(hex) {
   const n = parseInt(hex.slice(1),16);
@@ -336,7 +336,7 @@ function end(event) {
 }
 function clearImage() {
   saveHistory(); ctx.fillStyle='#fff'; ctx.fillRect(0,0,canvas.width,canvas.height);\nclearSelectionOverlay();
-  selection=null; updateHistoryButtons(); say('Image cleared.');
+  selection=null; clearSelectionOverlay(); updateHistoryButtons(); say('Image cleared.');
 }
 function saveImage() {
   const link=document.createElement('a'); link.download='my-painting.png';
