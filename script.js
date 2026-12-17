@@ -335,8 +335,13 @@ function end(event) {
   updateHistoryButtons();
 }
 function clearImage() {
-  saveHistory(); ctx.fillStyle='#fff'; ctx.fillRect(0,0,canvas.width,canvas.height);\nclearSelectionOverlay();
-  selection=null; clearSelectionOverlay(); updateHistoryButtons(); say('Image cleared.');
+  saveHistory();
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  selection = null;
+  clearSelectionOverlay();
+  updateHistoryButtons();
+  say('Image cleared.');
 }
 function saveImage() {
   const link=document.createElement('a'); link.download='my-painting.png';
@@ -361,20 +366,29 @@ canvas.addEventListener('pointerdown',start);
 canvas.addEventListener('pointermove',move);
 canvas.addEventListener('pointerup',end);
 canvas.addEventListener('pointercancel',end);
-window.addEventListener('keydown',event=>{
-  if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='z'){event.preventDefault();undo();}
-  else if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='y'){event.preventDefault();redo();}
-  else if(event.key==='Escape'&&selection){commitSelection();say('Selection finished.');}
-  else if(event.key==='Delete'&&selection){
+window.addEventListener('keydown', event => {
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
+    event.preventDefault();
+    undo();
+  } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'y') {
+    event.preventDefault();
+    redo();
+  } else if (event.key === 'Escape' && selection) {
+    commitSelection();
+    say('Selection finished.');
+  } else if (event.key === 'Delete' && selection) {
     saveHistory();
-    ctx.save(); ctx.globalCompositeOperation='destination-out'; ctx.drawImage(selection.canvas,selection.x,selection.y); ctx.restore();
-    commitSelection(); updateHistoryButtons(); say('Selected area deleted.');
+    ctx.save();
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.drawImage(selection.canvas, selection.x, selection.y);
+    ctx.restore();
+    commitSelection();
+    updateHistoryButtons();
+    say('Selected area deleted.');
   }
 });
-ctx.fillStyle='#fff'; ctx.fillRect(x,y,Math.abs(selection.w),Math.abs(selection.h));
-    selection=null; updateHistoryButtons(); say('Selected area erased.');
-  }
-});
-ctx.fillStyle='#fff'; ctx.fillRect(0,0,canvas.width,canvas.height);
+
+ctx.fillStyle = '#fff';
+ctx.fillRect(0, 0, canvas.width, canvas.height);
 updateHistoryButtons();
 chooseTool('pencil');
